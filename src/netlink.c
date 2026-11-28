@@ -530,6 +530,7 @@ static int get_targets_handler(struct nl_msg *n, void *arg)
 	uint8_t nfcid[NFC_MAX_NFCID1_LEN], nfcid_len;
 	uint8_t iso15693_dsfid = 0;
 	uint8_t iso15693_uid_len, iso15693_uid[NFC_MAX_ISO15693_UID_LEN];
+	uint8_t ats_len = 0, ats[NFC_ATS_MAXSIZE];
 
 	DBG("");
 
@@ -568,6 +569,17 @@ static int get_targets_handler(struct nl_msg *n, void *arg)
 					NFC_MAX_ISO15693_UID_LEN);
 	} else {
 		iso15693_uid_len = 0;
+	}
+
+	if (attrs[NFC_ATTR_TARGET_ATS]) {
+		ats_len = nla_len(attrs[NFC_ATTR_TARGET_ATS]);
+		if (ats_len < NFC_ATS_MAXSIZE) {
+			memcpy(ats, nla_data(attrs[NFC_ATTR_TARGET_ATS]), ats_len);
+		}
+	}
+	DBG("RATS response %u", ats_len);
+	for (int i = 0; i < ats_len; ++i) {
+		DBG("  RATS %i: %x", i, ats[i]);
 	}
 
 	DBG("target idx %u proto 0x%x sens_res 0x%x sel_res 0x%x NFCID len %d",
