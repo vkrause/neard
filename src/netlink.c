@@ -295,7 +295,7 @@ nla_put_failure:
 }
 
 int __near_netlink_activate_target(uint32_t idx, uint32_t target_idx,
-				   uint32_t protocol)
+				   uint32_t protocol, near_target_activation_cb cb, void *data)
 {
 	struct nl_msg *msg;
 	void *hdr;
@@ -321,7 +321,10 @@ int __near_netlink_activate_target(uint32_t idx, uint32_t target_idx,
 	NLA_PUT_U32(msg, NFC_ATTR_TARGET_INDEX, target_idx);
 	NLA_PUT_U32(msg, NFC_ATTR_PROTOCOLS, protocol);
 
-	err = nl_send_msg(nfc_state->cmd_sock, msg, NULL, NULL);
+	if (cb)
+		err = __nl_send_msg(nfc_state->cmd_sock, msg, NULL, cb, data);
+	else
+		err = nl_send_msg(nfc_state->cmd_sock, msg, NULL, NULL);;
 
 nla_put_failure:
 	nlmsg_free(msg);

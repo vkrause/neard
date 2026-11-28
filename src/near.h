@@ -32,6 +32,7 @@
 
 struct near_adapter;
 struct near_device_driver;
+struct nl_msg;
 
 #include <near/log.h>
 
@@ -159,13 +160,14 @@ int __near_device_push(struct near_device *device,
 			near_device_io_cb cb);
 
 #include <near/tlv.h>
+typedef int (*near_target_activation_cb) (struct nl_msg *msg, void *data);
 
 int __near_netlink_get_adapters(void);
 int __near_netlink_start_poll(int idx,
 			uint32_t im_protocols, uint32_t tm_protocols);
 int __near_netlink_stop_poll(int idx);
 int __near_netlink_activate_target(uint32_t idx, uint32_t target_idx,
-                                   uint32_t protocol);
+                                   uint32_t protocol, near_target_activation_cb, void *data);
 int __near_netlink_deactivate_target(uint32_t idx, uint32_t target_idx);
 int __near_netlink_dep_link_up(uint32_t idx, uint32_t target_idx,
 				uint8_t comm_mode, uint8_t rf_mode);

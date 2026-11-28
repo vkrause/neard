@@ -1307,7 +1307,7 @@ int near_tag_activate_target(uint32_t adapter_idx, uint32_t target_idx,
 			uint32_t protocol)
 {
 	return __near_netlink_activate_target(adapter_idx, target_idx,
-					protocol);
+					protocol, NULL, NULL);
 }
 
 static void free_tag(gpointer data)
