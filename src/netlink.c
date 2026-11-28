@@ -596,9 +596,6 @@ static int get_targets_finish_handler(struct nl_msg *n, void *arg)
 static int nfc_netlink_event_targets_found(struct genlmsghdr *gnlh)
 {
 	struct nlattr *attr[NFC_ATTR_MAX + 1];
-	struct nl_msg *msg;
-	void *hdr;
-	int err;
 	uint32_t adapter_idx;
 
 	DBG("");
@@ -609,6 +606,17 @@ static int nfc_netlink_event_targets_found(struct genlmsghdr *gnlh)
 		return -ENODEV;
 
 	adapter_idx = nla_get_u32(attr[NFC_ATTR_DEVICE_INDEX]);
+
+	DBG("adapter %u", adapter_idx);
+	return __near_netlink_get_target(adapter_idx);
+}
+
+int __near_netlink_get_target(uint32_t adapter_idx)
+{
+	struct nlattr *attr[NFC_ATTR_MAX + 1];
+	struct nl_msg *msg;
+	void *hdr;
+	int err;
 
 	DBG("adapter %u", adapter_idx);
 
