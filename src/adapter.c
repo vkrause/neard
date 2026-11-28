@@ -23,6 +23,8 @@
 #include <config.h>
 #endif
 
+#include <netlink/netlink.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -1034,16 +1036,64 @@ static gboolean adapter_recv_event(GIOChannel *channel, GIOCondition condition,
 	return TRUE;
 }
 
+int near_adapter_connect2(uint32_t idx, uint32_t target_idx, uint8_t protocol);
+
+struct connect_data {
+	uint32_t idx;
+	uint32_t target_idx;
+	uint8_t protocol;
+};
+
+static int target_activated_cb(struct nl_msg *msg, void *arg)
+{
+	struct connect_data *data = arg;
+
+	DBG("TARGET ACTIVATED CB");
+
+	__near_netlink_get_target(data->idx);
+	__near_netlink_deactivate_target(data->idx, data->target_idx);
+	near_adapter_connect2(data->idx, data->target_idx, data->protocol);
+	return NL_OK;
+}
+
 int near_adapter_connect(uint32_t idx, uint32_t target_idx, uint8_t protocol)
 {
-	struct sockaddr_storage addr_storage = {};
 	struct near_adapter *adapter;
-	struct sockaddr_nfc *addr;
 	struct near_tag *tag;
-	int err, sock;
+	struct connect_data data;
 
 	DBG("idx %u", idx);
 
+	adapter = g_hash_table_lookup(adapter_hash, GINT_TO_POINTER(idx));
+	if (!adapter)
+		return -ENODEV;
+
+	if (adapter->tag_sock != -1)
+		return -EALREADY;
+
+	tag = g_hash_table_lookup(adapter->tags,
+				GINT_TO_POINTER(target_idx));
+	if (!tag)
+		return -ENOLINK;
+
+	DBG("EXPLICIT ACTIVATION");
+	data.idx = idx;
+	data.target_idx = target_idx;
+	data.protocol = protocol;
+	__near_netlink_activate_target(idx, target_idx, protocol, target_activated_cb, &data);
+
+	return 0;
+}
+
+int near_adapter_connect2(uint32_t idx, uint32_t target_idx, uint8_t protocol)
+{
+	struct near_adapter *adapter;
+	struct near_tag *tag;
+	struct sockaddr_storage addr_storage = {};
+	struct sockaddr_nfc *addr;
+	int err, sock;
+
+	DBG("CONNECT CONTINUE");
 	adapter = g_hash_table_lookup(adapter_hash, GINT_TO_POINTER(idx));
 	if (!adapter)
 		return -ENODEV;
