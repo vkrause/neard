@@ -56,6 +56,9 @@ struct near_tag {
 	uint8_t iso15693_uid_len;
 	uint8_t iso15693_uid[NFC_MAX_ISO15693_UID_LEN];
 
+	uint8_t iso14443_ats_len;
+	uint8_t iso14443_ats[NFC_ATS_MAXSIZE];
+
 	size_t data_length;
 	uint8_t *data;
 
@@ -327,6 +330,29 @@ static gboolean property_get_adapter(const GDBusPropertyTable *property,
 
 }
 
+static gboolean property_ats_exists(const GDBusPropertyTable *property, void *user_data)
+{
+	struct near_tag *tag = user_data;
+	return tag->iso14443_ats_len;
+}
+
+static gboolean property_get_ats(const GDBusPropertyTable *property,
+					DBusMessageIter *iter, void *user_data)
+{
+	struct near_tag *tag = user_data;
+	DBusMessageIter entry;
+
+	if (!tag->iso14443_ats_len)
+		return FALSE;
+
+	dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "{y}", &entry);
+	for (int i = 0; i < tag->iso14443_ats_len; i++)
+		dbus_message_iter_append_basic(&entry, DBUS_TYPE_BYTE, (void *)&tag->iso14443_ats[i]);
+	dbus_message_iter_close_container(iter, &entry);
+
+	return TRUE;
+}
+
 static void tag_read_cb(uint32_t adapter_idx, uint32_t target_idx, int status)
 {
 	struct near_tag *tag;
@@ -584,6 +610,7 @@ static const GDBusPropertyTable tag_properties[] = {
 	{ "ReadOnly", "b", property_get_readonly },
 	{ "Adapter", "o", property_get_adapter },
 	{ "Uid", "ay", property_get_uid, NULL, property_uid_exists },
+	{ "ATS", "ay", property_get_ats, NULL, property_ats_exists },
 
 	{ }
 };
