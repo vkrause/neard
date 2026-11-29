@@ -1310,6 +1310,14 @@ int near_tag_activate_target(uint32_t adapter_idx, uint32_t target_idx,
 					protocol, NULL, NULL);
 }
 
+void near_tag_set_ats(struct near_tag *tag, uint8_t *ats, uint8_t len)
+{
+	memcpy(tag->iso14443_ats, ats, len);
+	tag->iso14443_ats_len = len;
+
+	g_dbus_emit_property_changed(connection, tag->path, NFC_TAG_INTERFACE, "ATS");
+}
+
 static void free_tag(gpointer data)
 {
 	struct near_tag *tag = data;

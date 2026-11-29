@@ -124,5 +124,6 @@ uint8_t near_tag_get_blk_size(struct near_tag *tag);
 void near_tag_set_blk_size(struct near_tag *tag, uint8_t blk_size);
 uint8_t near_tag_get_num_blks(struct near_tag *tag);
 void near_tag_set_num_blks(struct near_tag *tag, uint8_t num_blks);
+void near_tag_set_ats(struct near_tag *tag, uint8_t *ats, uint8_t len);
 
 #endif
