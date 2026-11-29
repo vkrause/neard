@@ -520,11 +520,19 @@ static int nfc_netlink_event_adapter(struct genlmsghdr *gnlh, bool add)
 	return 0;
 }
 
+struct get_targets_data
+{
+	uint32_t adapter_idx;
+	near_get_targets_finished_cb finished_cb;
+	void *finish_callback_data;
+};
+
 static int get_targets_handler(struct nl_msg *n, void *arg)
 {
 	struct nlmsghdr *nlh = nlmsg_hdr(n);
 	struct nlattr *attrs[NFC_ATTR_MAX + 1];
-	uint32_t adapter_idx, target_idx, protocols;
+	struct get_targets_data *data = arg;
+	uint32_t target_idx, protocols;
 	uint16_t sens_res = 0;
 	uint8_t sel_res = 0;
 	uint8_t nfcid[NFC_MAX_NFCID1_LEN], nfcid_len;
@@ -536,7 +544,6 @@ static int get_targets_handler(struct nl_msg *n, void *arg)
 
 	genlmsg_parse(nlh, 0, attrs, NFC_ATTR_MAX, NULL);
 
-	adapter_idx = *((uint32_t *)arg);
 	target_idx = nla_get_u32(attrs[NFC_ATTR_TARGET_INDEX]);
 	protocols = nla_get_u32(attrs[NFC_ATTR_PROTOCOLS]);
 
@@ -586,23 +593,32 @@ static int get_targets_handler(struct nl_msg *n, void *arg)
 	    target_idx, protocols, sens_res, sel_res, nfcid_len);
 	DBG("\tiso15693_uid_len %d", iso15693_uid_len);
 
-	__near_adapter_add_target(adapter_idx, target_idx, protocols,
+	if (data->finished_cb) {
+	} else {
+	__near_adapter_add_target(data->adapter_idx, target_idx, protocols,
 				  sens_res, sel_res, nfcid, nfcid_len,
 				  iso15693_dsfid,
 				  iso15693_uid_len, iso15693_uid,
 				  ats_len, ats);
-
+	}
 	return 0;
 }
 
 static int get_targets_finish_handler(struct nl_msg *n, void *arg)
 {
+	struct get_targets_data *data = arg;
 	uint32_t adapter_idx;
 
 	DBG("");
 
-	adapter_idx = *((uint32_t *)arg);
 
+	if (data->finished_cb) {
+		data->finished_cb(data->finish_callback_data);
+		return 0;
+	}
+
+	adapter_idx = data->adapter_idx;
+	g_free(data);
 	return __near_adapter_get_targets_done(adapter_idx);
 }
 
@@ -621,20 +637,25 @@ static int nfc_netlink_event_targets_found(struct genlmsghdr *gnlh)
 	adapter_idx = nla_get_u32(attr[NFC_ATTR_DEVICE_INDEX]);
 
 	DBG("adapter %u", adapter_idx);
-	return __near_netlink_get_target(adapter_idx);
+	return __near_netlink_get_target(adapter_idx, NULL, NULL);
 }
 
-int __near_netlink_get_target(uint32_t adapter_idx)
+int __near_netlink_get_target(uint32_t adapter_idx, near_get_targets_finished_cb cb, void *arg)
 {
 	struct nlattr *attr[NFC_ATTR_MAX + 1];
 	struct nl_msg *msg;
 	void *hdr;
 	int err;
+	struct get_targets_data *data;
 
 	DBG("adapter %u", adapter_idx);
 
 	msg = nlmsg_alloc();
 	if (!msg)
+		return -ENOMEM;
+
+	data = g_try_malloc0(sizeof(struct get_targets_data));
+	if (!data)
 		return -ENOMEM;
 
 	hdr = genlmsg_put(msg, NL_AUTO_PID, NL_AUTO_SEQ, nfc_state->nfc_id, 0,
@@ -648,9 +669,12 @@ int __near_netlink_get_target(uint32_t adapter_idx)
 
 	NLA_PUT_U32(msg, NFC_ATTR_DEVICE_INDEX, adapter_idx);
 
+	data->adapter_idx = adapter_idx;
+	data->finish_callback_data = cb;
+	data->finish_callback_data = arg;
 	err = __nl_send_msg(nfc_state->cmd_sock, msg,
 				get_targets_handler, get_targets_finish_handler,
-								&adapter_idx);
+								data);
 
 nla_put_failure:
 	nlmsg_free(msg);

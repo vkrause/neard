@@ -1053,15 +1053,22 @@ struct connect_data {
 	uint8_t protocol;
 };
 
+static void target_ats_update_finished(void *arg)
+{
+	struct connect_data *data = arg;
+
+	DBG("TARGET ATS UPDATE DONE");
+	__near_netlink_deactivate_target(data->idx, data->target_idx);
+	near_adapter_connect2(data->idx, data->target_idx, data->protocol);
+}
+
 static int target_activated_cb(struct nl_msg *msg, void *arg)
 {
 	struct connect_data *data = arg;
 
 	DBG("TARGET ACTIVATED CB");
 
-	__near_netlink_get_target(data->idx);
-	__near_netlink_deactivate_target(data->idx, data->target_idx);
-	near_adapter_connect2(data->idx, data->target_idx, data->protocol);
+	__near_netlink_get_target(data->idx, target_ats_update_finished, arg);
 	return NL_OK;
 }
 
