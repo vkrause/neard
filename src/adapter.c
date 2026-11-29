@@ -736,11 +736,18 @@ static int adapter_add_tag(struct near_adapter *adapter, uint32_t target_idx,
 			uint16_t sens_res, uint8_t sel_res,
 			uint8_t *nfcid, uint8_t nfcid_len,
 			uint8_t iso15693_dsfid,
-			uint8_t iso15693_uid_len, uint8_t *iso15693_uid)
+			uint8_t iso15693_uid_len, uint8_t *iso15693_uid,
+			uint8_t iso14443_ats_len, uint8_t *iso14443_ats)
 {
 	struct near_tag *tag;
 	uint32_t tag_type;
 	int err;
+
+	tag = near_tag_get_tag(adapter->idx, target_idx);
+	if (tag) {
+		near_tag_set_ats(tag, iso14443_ats, iso14443_ats_len);
+		return 0;
+	}
 
 	tag = __near_tag_add(adapter->idx, target_idx, protocols,
 				sens_res, sel_res,
@@ -819,7 +826,8 @@ int __near_adapter_add_target(uint32_t idx, uint32_t target_idx,
 			uint32_t protocols, uint16_t sens_res, uint8_t sel_res,
 			uint8_t *nfcid, uint8_t nfcid_len,
 			uint8_t iso15693_dsfid,
-			uint8_t iso15693_uid_len, uint8_t *iso15693_uid)
+			uint8_t iso15693_uid_len, uint8_t *iso15693_uid,
+			uint8_t iso14443_ats_len, uint8_t *iso14443_ats)
 {
 	struct near_adapter *adapter;
 	int ret;
@@ -843,7 +851,8 @@ int __near_adapter_add_target(uint32_t idx, uint32_t target_idx,
 		ret = adapter_add_tag(adapter, target_idx, protocols,
 					sens_res, sel_res, nfcid, nfcid_len,
 					iso15693_dsfid,
-					iso15693_uid_len, iso15693_uid);
+					iso15693_uid_len, iso15693_uid,
+					iso14443_ats_len, iso14443_ats);
 
 	if (ret < 0 && adapter->constant_poll)
 		__near_adapter_start_poll(adapter);

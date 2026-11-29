@@ -88,7 +88,8 @@ int __near_adapter_add_target(uint32_t idx, uint32_t target_idx,
 			uint32_t protocols, uint16_t sens_res, uint8_t sel_res,
 			uint8_t *nfcid, uint8_t nfcid_len,
 			uint8_t iso15693_dsfid,
-			uint8_t iso15693_uid_len, uint8_t *iso15693_uid);
+			uint8_t iso15693_uid_len, uint8_t *iso15693_uid,
+			uint8_t iso14443_ats_len, uint8_t *iso14443_ats);
 int __near_adapter_remove_target(uint32_t idx, uint32_t target_idx);
 int __near_adapter_get_targets_done(uint32_t idx);
 int __near_adapter_add_device(uint32_t idx, uint8_t *nfcid, uint8_t nfcid_len);

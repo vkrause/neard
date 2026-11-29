@@ -589,7 +589,8 @@ static int get_targets_handler(struct nl_msg *n, void *arg)
 	__near_adapter_add_target(adapter_idx, target_idx, protocols,
 				  sens_res, sel_res, nfcid, nfcid_len,
 				  iso15693_dsfid,
-				  iso15693_uid_len, iso15693_uid);
+				  iso15693_uid_len, iso15693_uid,
+				  ats_len, ats);
 
 	return 0;
 }
