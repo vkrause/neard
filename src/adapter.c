@@ -682,11 +682,16 @@ void __near_adapter_remove(struct near_adapter *adapter)
 	g_hash_table_remove(adapter_hash, GINT_TO_POINTER(adapter->idx));
 }
 
+static void get_attr_cb(void *data) {
+	DBG("ATTR LIST DONE");
+}
+
 static void tag_read_cb(uint32_t adapter_idx, uint32_t target_idx, int status)
 {
 	struct near_adapter *adapter;
 
 	DBG("status %d", status);
+	__near_netlink_get_target(adapter_idx, get_attr_cb, NULL);
 
 	adapter = g_hash_table_lookup(adapter_hash,
 					GINT_TO_POINTER(adapter_idx));
@@ -1096,9 +1101,9 @@ int near_adapter_connect(uint32_t idx, uint32_t target_idx, uint8_t protocol)
 	data.idx = idx;
 	data.target_idx = target_idx;
 	data.protocol = protocol;
-	__near_netlink_activate_target(idx, target_idx, protocol, target_activated_cb, &data);
-
-	return 0;
+	// __near_netlink_activate_target(idx, target_idx, protocol, target_activated_cb, &data);
+	return near_adapter_connect2(idx, target_idx, protocol);
+	// return 0;
 }
 
 int near_adapter_connect2(uint32_t idx, uint32_t target_idx, uint8_t protocol)
