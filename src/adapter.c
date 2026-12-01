@@ -699,11 +699,11 @@ static void tag_read_cb(uint32_t adapter_idx, uint32_t target_idx, int status)
 		return;
 
 	if (status < 0) {
-		near_adapter_disconnect(adapter->idx);
-		if (adapter->constant_poll)
-			__near_adapter_start_poll(adapter);
+		// near_adapter_disconnect(adapter->idx);
+		// if (adapter->constant_poll)
+			// __near_adapter_start_poll(adapter);
 
-		return;
+		// return;
 	}
 
 	adapter->presence_timeout =
@@ -775,8 +775,8 @@ static int adapter_add_tag(struct near_adapter *adapter, uint32_t target_idx,
 	if (err < 0) {
 		near_error("Could not read the tag");
 
-		near_adapter_disconnect(adapter->idx);
-		__near_adapter_remove_target(adapter->idx, target_idx);
+		// near_adapter_disconnect(adapter->idx);
+		// __near_adapter_remove_target(adapter->idx, target_idx);
 	}
 
 	return err;
