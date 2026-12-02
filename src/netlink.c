@@ -592,8 +592,14 @@ static int get_targets_handler(struct nl_msg *n, void *arg)
 
 	if (attrs[NFC_ATTR_TARGET_SENSB_RES]) {
 		sensb_len = nla_len(attrs[NFC_ATTR_TARGET_SENSB_RES]);
-		if (ats_len < NFC_SENSB_RES_MAXSIZE) {
-			memcpy(sensb, nla_data(attrs[NFC_ATTR_TARGET_SENSB_RES]), sensb_len);
+		if (sensb_len >= 4 && sensb_len < NFC_SENSB_RES_MAXSIZE) {
+			nfcid_len = 4;
+			memcpy(nfcid, nla_data(attrs[NFC_ATTR_TARGET_SENSB_RES]), nfcid_len);
+			sensb_len -= nfcid_len;
+			memcpy(sensb, (const uint8_t*)nla_data(attrs[NFC_ATTR_TARGET_SENSB_RES]) + nfcid_len, sensb_len);
+			// TODO temporary
+			memcpy(ats, sensb, sensb_len);
+			ats_len = sensb_len;
 		}
 	}
 	DBG("SENSB response %u", sensb_len);
