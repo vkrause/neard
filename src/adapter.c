@@ -742,7 +742,7 @@ static int adapter_add_tag(struct near_adapter *adapter, uint32_t target_idx,
 			uint8_t *nfcid, uint8_t nfcid_len,
 			uint8_t iso15693_dsfid,
 			uint8_t iso15693_uid_len, uint8_t *iso15693_uid,
-			uint8_t iso14443_ats_len, uint8_t *iso14443_ats)
+			uint8_t app_data_len, uint8_t *app_data)
 {
 	struct near_tag *tag;
 	uint32_t tag_type;
@@ -750,14 +750,15 @@ static int adapter_add_tag(struct near_adapter *adapter, uint32_t target_idx,
 
 	tag = near_tag_get_tag(adapter->idx, target_idx);
 	if (tag) {
-		near_tag_set_ats(tag, iso14443_ats, iso14443_ats_len);
+		near_tag_set_application_data(tag, app_data, app_data_len);
 		return 0;
 	}
 
 	tag = __near_tag_add(adapter->idx, target_idx, protocols,
 				sens_res, sel_res,
 				nfcid, nfcid_len,
-				iso15693_dsfid, iso15693_uid_len, iso15693_uid);
+				iso15693_dsfid, iso15693_uid_len, iso15693_uid,
+				app_data_len, app_data);
 	if (!tag)
 		return -ENODEV;
 
