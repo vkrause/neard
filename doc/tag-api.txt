@@ -58,6 +58,19 @@ Properties	string Type [readonly]
 
 			The NFC tag UID.
 
+		array{byte} HistoricalBytes [readonly]
+
+			The so-called historical bytes of an ISO 14443-A ATS response,
+			if present. This is only available after tag activation.
+
+		array{byte} ApplicationData [readonly]
+
+			The application data part of an ISO 14443-B SENSB response.
+
+		array{byte} ProtocolInfo [readonly]
+
+			The protocol info part of an ISO 14443-B SENSB response.
+
 Record hierarchy
 ================
 

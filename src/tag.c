@@ -37,6 +37,8 @@
 #define TYPE3_IDM_LEN 8
 #define TYPE3_ATTR_BLOCK_SIZE 16
 
+#define APP_DATA_MAX_LEN MAX(NFC_ATS_MAXSIZE, NFC_SENSB_RES_MAXSIZE)
+
 struct near_tag {
 	char *path;
 
@@ -56,8 +58,8 @@ struct near_tag {
 	uint8_t iso15693_uid_len;
 	uint8_t iso15693_uid[NFC_MAX_ISO15693_UID_LEN];
 
-	uint8_t iso14443_ats_len;
-	uint8_t iso14443_ats[NFC_ATS_MAXSIZE];
+	uint8_t app_data_len;
+	uint8_t app_data[APP_DATA_MAX_LEN];
 
 	size_t data_length;
 	uint8_t *data;
@@ -330,24 +332,70 @@ static gboolean property_get_adapter(const GDBusPropertyTable *property,
 
 }
 
-static gboolean property_ats_exists(const GDBusPropertyTable *property, void *user_data)
+static gboolean property_historical_bytes_exists(const GDBusPropertyTable *property, void *user_data)
 {
 	struct near_tag *tag = user_data;
-	return tag->iso14443_ats_len;
+	return tag->app_data_len && tag->type == NFC_PROTO_ISO14443;
 }
 
-static gboolean property_get_ats(const GDBusPropertyTable *property,
+static gboolean property_get_historical_bytes(const GDBusPropertyTable *property,
 					DBusMessageIter *iter, void *user_data)
 {
 	struct near_tag *tag = user_data;
 	DBusMessageIter entry;
 
-	if (!tag->iso14443_ats_len)
+	if (!tag->app_data_len || tag->type != NFC_PROTO_ISO14443)
 		return FALSE;
 
 	dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "{y}", &entry);
-	for (int i = 0; i < tag->iso14443_ats_len; i++)
-		dbus_message_iter_append_basic(&entry, DBUS_TYPE_BYTE, (void *)&tag->iso14443_ats[i]);
+	for (int i = 0; i < tag->app_data_len; i++)
+		dbus_message_iter_append_basic(&entry, DBUS_TYPE_BYTE, (void *)&tag->app_data[i]);
+	dbus_message_iter_close_container(iter, &entry);
+
+	return TRUE;
+}
+
+static gboolean property_application_data_exists(const GDBusPropertyTable *property, void *user_data)
+{
+	struct near_tag *tag = user_data;
+	return tag->app_data_len && tag->type == NFC_PROTO_ISO14443_B;
+}
+
+static gboolean property_get_application_data(const GDBusPropertyTable *property,
+					DBusMessageIter *iter, void *user_data)
+{
+	struct near_tag *tag = user_data;
+	DBusMessageIter entry;
+
+	if (!tag->app_data_len || tag->type != NFC_PROTO_ISO14443_B)
+		return FALSE;
+
+	dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "{y}", &entry);
+	for (int i = 0; i < tag->app_data_len && i < 4; i++)
+		dbus_message_iter_append_basic(&entry, DBUS_TYPE_BYTE, (void *)&tag->app_data[i]);
+	dbus_message_iter_close_container(iter, &entry);
+
+	return TRUE;
+}
+
+static gboolean property_protocol_info_exists(const GDBusPropertyTable *property, void *user_data)
+{
+	struct near_tag *tag = user_data;
+	return tag->app_data_len >= 7 && tag->type == NFC_PROTO_ISO14443_B;
+}
+
+static gboolean property_get_protocol_info(const GDBusPropertyTable *property,
+					DBusMessageIter *iter, void *user_data)
+{
+	struct near_tag *tag = user_data;
+	DBusMessageIter entry;
+
+	if (tag->app_data_len < 7 || tag->type != NFC_PROTO_ISO14443_B)
+		return FALSE;
+
+	dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "{y}", &entry);
+	for (int i = 4; i < tag->app_data_len; i++)
+		dbus_message_iter_append_basic(&entry, DBUS_TYPE_BYTE, (void *)&tag->app_data[i]);
 	dbus_message_iter_close_container(iter, &entry);
 
 	return TRUE;
@@ -610,7 +658,10 @@ static const GDBusPropertyTable tag_properties[] = {
 	{ "ReadOnly", "b", property_get_readonly },
 	{ "Adapter", "o", property_get_adapter },
 	{ "Uid", "ay", property_get_uid, NULL, property_uid_exists },
-	{ "ATS", "ay", property_get_ats, NULL, property_ats_exists },
+	{ "HistoricalBytes", "ay", property_get_historical_bytes, NULL, property_historical_bytes_exists },
+	// TODO crashes on longer property names here!?!?
+	{ "App", "ay", property_get_application_data, NULL, property_application_data_exists },
+	{ "Pro", "ay", property_get_protocol_info, NULL, property_protocol_info_exists },
 
 	{ }
 };
@@ -739,7 +790,8 @@ static int tag_initialize(struct near_tag *tag,
 			uint16_t sens_res, uint8_t sel_res,
 			uint8_t *nfcid, uint8_t nfcid_len,
 			uint8_t iso15693_dsfid,
-			uint8_t iso15693_uid_len, uint8_t *iso15693_uid)
+			uint8_t iso15693_uid_len, uint8_t *iso15693_uid,
+			uint8_t app_data_len, uint8_t *app_data)
 {
 	DBG("");
 
@@ -763,6 +815,11 @@ static int tag_initialize(struct near_tag *tag,
 		memcpy(tag->iso15693_uid, iso15693_uid, iso15693_uid_len);
 	}
 
+	if (app_data && app_data_len && app_data_len < APP_DATA_MAX_LEN) {
+		tag->app_data_len = app_data_len;
+		memcpy(tag->app_data, app_data, app_data_len);
+	}
+
 	set_tag_type(tag, sens_res, sel_res);
 
 	return 0;
@@ -773,7 +830,8 @@ struct near_tag *__near_tag_add(uint32_t adapter_idx, uint32_t target_idx,
 				uint16_t sens_res, uint8_t sel_res,
 				uint8_t *nfcid, uint8_t nfcid_len,
 				uint8_t iso15693_dsfid,
-				uint8_t iso15693_uid_len, uint8_t *iso15693_uid)
+				uint8_t iso15693_uid_len, uint8_t *iso15693_uid,
+				uint8_t app_data_len, uint8_t *app_data)
 {
 	struct near_tag *tag;
 	char *path;
@@ -791,7 +849,8 @@ struct near_tag *__near_tag_add(uint32_t adapter_idx, uint32_t target_idx,
 				sens_res, sel_res,
 				nfcid, nfcid_len,
 				iso15693_dsfid,
-				iso15693_uid_len, iso15693_uid) < 0) {
+				iso15693_uid_len, iso15693_uid,
+				app_data_len, app_data) < 0) {
 		g_free(tag);
 		return NULL;
 	}
@@ -1310,12 +1369,17 @@ int near_tag_activate_target(uint32_t adapter_idx, uint32_t target_idx,
 					protocol, NULL, NULL);
 }
 
-void near_tag_set_ats(struct near_tag *tag, uint8_t *ats, uint8_t len)
+void near_tag_set_application_data(struct near_tag *tag, uint8_t *app_data, uint8_t len)
 {
-	memcpy(tag->iso14443_ats, ats, len);
-	tag->iso14443_ats_len = len;
+	memcpy(tag->app_data, app_data, len);
+	tag->app_data_len = len;
 
-	g_dbus_emit_property_changed(connection, tag->path, NFC_TAG_INTERFACE, "ATS");
+	if (tag->protocol == NFC_PROTO_ISO14443_B) {
+		g_dbus_emit_property_changed(connection, tag->path, NFC_TAG_INTERFACE, "ApplicationData");
+		g_dbus_emit_property_changed(connection, tag->path, NFC_TAG_INTERFACE, "ProtocolInfo");
+	} else if (tag->protocol == NFC_PROTO_ISO14443) {
+		g_dbus_emit_property_changed(connection, tag->path, NFC_TAG_INTERFACE, "HistoricalBytes");
+	}
 }
 
 static void free_tag(gpointer data)
