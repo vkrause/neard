@@ -347,7 +347,7 @@ static gboolean property_get_historical_bytes(const GDBusPropertyTable *property
 	if (!tag->app_data_len || tag->type != NFC_PROTO_ISO14443)
 		return FALSE;
 
-	dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "{y}", &entry);
+	dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "y", &entry);
 	for (int i = 0; i < tag->app_data_len; i++)
 		dbus_message_iter_append_basic(&entry, DBUS_TYPE_BYTE, (void *)&tag->app_data[i]);
 	dbus_message_iter_close_container(iter, &entry);
@@ -370,7 +370,7 @@ static gboolean property_get_application_data(const GDBusPropertyTable *property
 	if (!tag->app_data_len || tag->type != NFC_PROTO_ISO14443_B)
 		return FALSE;
 
-	dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "{y}", &entry);
+	dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "y", &entry);
 	for (int i = 0; i < tag->app_data_len && i < 4; i++)
 		dbus_message_iter_append_basic(&entry, DBUS_TYPE_BYTE, (void *)&tag->app_data[i]);
 	dbus_message_iter_close_container(iter, &entry);
@@ -393,7 +393,7 @@ static gboolean property_get_protocol_info(const GDBusPropertyTable *property,
 	if (tag->app_data_len < 7 || tag->type != NFC_PROTO_ISO14443_B)
 		return FALSE;
 
-	dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "{y}", &entry);
+	dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "y", &entry);
 	for (int i = 4; i < tag->app_data_len; i++)
 		dbus_message_iter_append_basic(&entry, DBUS_TYPE_BYTE, (void *)&tag->app_data[i]);
 	dbus_message_iter_close_container(iter, &entry);
@@ -659,9 +659,8 @@ static const GDBusPropertyTable tag_properties[] = {
 	{ "Adapter", "o", property_get_adapter },
 	{ "Uid", "ay", property_get_uid, NULL, property_uid_exists },
 	{ "HistoricalBytes", "ay", property_get_historical_bytes, NULL, property_historical_bytes_exists },
-	// TODO crashes on longer property names here!?!?
-	{ "App", "ay", property_get_application_data, NULL, property_application_data_exists },
-	{ "Pro", "ay", property_get_protocol_info, NULL, property_protocol_info_exists },
+	{ "ApplicationData", "ay", property_get_application_data, NULL, property_application_data_exists },
+	{ "ProtocolInfo", "ay", property_get_protocol_info, NULL, property_protocol_info_exists },
 
 	{ }
 };
