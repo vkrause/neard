@@ -769,6 +769,7 @@ static int adapter_add_tag(struct near_adapter *adapter, uint32_t target_idx,
 	err = near_adapter_connect(adapter->idx, target_idx, tag_type);
 	if (err < 0) {
 		near_error("Could not connect");
+		// __near_adapter_remove_target(adapter->idx, target_idx);
 		return err;
 	}
 
